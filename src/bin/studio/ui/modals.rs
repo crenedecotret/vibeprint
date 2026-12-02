@@ -13,6 +13,14 @@ use crate::types::{
 };
 use crate::App;
 
+/// Top-left `default_pos` that centers a window of `size` on screen.
+/// Only applies the first time a window opens; egui then remembers the
+/// user-dragged position for the session (keyed by window Id/title).
+fn centered_default_pos(ctx: &egui::Context, size: egui::Vec2) -> egui::Pos2 {
+    let screen = ctx.screen_rect();
+    screen.center() - size / 2.0
+}
+
 impl App {
     pub(crate) fn show_printer_props(&mut self, ctx: &Context) {
         let Some(caps) = self.state.caps.clone() else {
@@ -34,7 +42,7 @@ impl App {
             .collapsible(false)
             .resizable(true)
             .default_size([width, height])
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .default_pos(centered_default_pos(ctx, egui::vec2(width, height)))
             .show(ctx, |ui| {
                 let combo_width = ui.available_width() * 0.55;
 
@@ -236,7 +244,7 @@ impl App {
         .collapsible(false)
         .resizable(false)
         .fixed_size([width, 0.0])
-        .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+        .default_pos(centered_default_pos(ctx, egui::vec2(width, 420.0)))
         .show(ctx, |ui| {
             ui.add_space(4.0);
 
@@ -419,7 +427,7 @@ impl App {
             .resizable(false)
             .min_size([width, height])
             .max_size([width, height])
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .default_pos(centered_default_pos(ctx, egui::vec2(width, height)))
             .show(ctx, |ui| {
                 ui.add_space(8.0);
 
@@ -852,7 +860,7 @@ impl App {
         .collapsible(false)
         .resizable(false)
         .fixed_size([width, 0.0])
-        .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+        .default_pos(centered_default_pos(ctx, egui::vec2(width, 260.0)))
         .show(ctx, |ui| {
             ui.add_space(8.0);
             ui.label(
@@ -994,7 +1002,7 @@ impl App {
             .collapsible(false)
             .resizable(true)
             .default_size([width, height])
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .default_pos(centered_default_pos(ctx, egui::vec2(width, height)))
             .show(ctx, |ui| {
                 ui.add_space(8.0);
 
@@ -1700,7 +1708,7 @@ if apply_btn.clicked() {
             .collapsible(false)
             .resizable(false)
             .fixed_size([width, height])
-            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+            .default_pos(centered_default_pos(ctx, egui::vec2(width, height)))
             .show(ctx, |ui| {
                 ui.add_space(4.0);
                 ui.vertical_centered(|ui| {
@@ -1959,7 +1967,7 @@ if apply_btn.clicked() {
         egui::Window::new("Preferences")
             .collapsible(false)
             .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .default_pos(centered_default_pos(ctx, egui::vec2(width, 500.0)))
             .show(ctx, |ui| {
                 ui.set_width(width);
                 ui.add_space(12.0);
@@ -2134,8 +2142,7 @@ if apply_btn.clicked() {
         egui::Window::new("About VibePrint Studio")
             .collapsible(false)
             .resizable(false)
-            .title_bar(false)
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .default_pos(centered_default_pos(ctx, egui::vec2(width, 380.0)))
             .show(ctx, |ui| {
                 ui.set_width(width);
                 ui.add_space(16.0);
@@ -2238,7 +2245,7 @@ if apply_btn.clicked() {
             .resizable(false)
             .min_size([width, height])
             .max_size([width, height])
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .default_pos(centered_default_pos(ctx, egui::vec2(width, height)))
             .show(ctx, |ui| {
                 ui.add_space(8.0);
 
@@ -2474,8 +2481,7 @@ if apply_btn.clicked() {
         egui::Window::new("Preset applied - adjustments")
             .collapsible(false)
             .resizable(false)
-            .title_bar(false)
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .default_pos(centered_default_pos(ctx, egui::vec2(width, 300.0)))
             .show(ctx, |ui| {
                 ui.set_width(width);
                 ui.add_space(12.0);
@@ -2584,7 +2590,7 @@ if apply_btn.clicked() {
             .resizable(false)
             .min_size([width, height])
             .max_size([width, height])
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .default_pos(centered_default_pos(ctx, egui::vec2(width, height)))
             .show(ctx, |ui| {
                 ui.add_space(8.0);
                 ui.label(RichText::new(&t.name).strong().size(15.0));
