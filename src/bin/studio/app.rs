@@ -205,6 +205,7 @@ impl App {
             s.bpc.unwrap_or(true),
             s.use_metric.unwrap_or(false),
             s.safe_8bit_tiff_print_path.unwrap_or(false),
+            s.experimental_escp_image_placement.unwrap_or(false),
             curated_profiles,
             initial_devices,
             device_rx,
@@ -713,6 +714,22 @@ impl App {
                 }
             })
             .unwrap_or_default()
+    }
+
+    /// Recompute `reported_border` from the PPD, unless the experimental ESC/P-R
+    /// placement option is enabled — in which case treat the whole sheet as the
+    /// printable area (all-zero margins).
+    pub(crate) fn refresh_reported_border(&mut self) {
+        self.state.reported_border = if self.state.experimental_escp_image_placement {
+            Borders {
+                left: 0.0,
+                right: 0.0,
+                top: 0.0,
+                bottom: 0.0,
+            }
+        } else {
+            self.calc_reported_border()
+        };
     }
 
     pub(crate) fn imageable_size_in(&self) -> (f32, f32) {
@@ -1452,7 +1469,7 @@ impl App {
             }
             self.state.caps = Some(caps.clone());
 
-            self.state.reported_border = self.calc_reported_border();
+            self.refresh_reported_border();
             self.state.user_border = if let Some(saved) = self.state.pending_user_border {
                 let rb = &self.state.reported_border;
                 Borders {
@@ -1490,8 +1507,8 @@ impl App {
 
     pub(crate) fn set_page_size_idx(&mut self, idx: usize) {
         self.state.selected_page_size_idx = idx;
-        let new_reported = self.calc_reported_border();
-        self.state.reported_border = new_reported;
+        self.refresh_reported_border();
+        let new_reported = self.state.reported_border;
         self.state.user_border.left =
             self.state.user_border.left.max(new_reported.left);
         self.state.user_border.right =
@@ -2285,6 +2302,10 @@ impl App {
         let intent = self.state.intent.to_lcms();
         let bpc = self.state.bpc;
         let engine = self.state.engine.to_proc();
+        // The experimental ESC/P-R option forces the standard 16-bit, ICC-embedded
+        // PDF path, so treat the safe-8-bit toggle as off in that case.
+        let safe_8bit_print = self.state.safe_8bit_tiff_print_path
+            && !self.state.experimental_escp_image_placement;
         let depth = match target {
             ProcessTarget::Export => {
                 if self.state.depth16 {
@@ -2294,7 +2315,7 @@ impl App {
                 }
             }
             ProcessTarget::Print => {
-                if self.state.safe_8bit_tiff_print_path {
+                if safe_8bit_print {
                     8
                 } else {
                     16
@@ -2305,7 +2326,7 @@ impl App {
 
         let embed_icc = match target {
             ProcessTarget::Export => true,
-            ProcessTarget::Print => !self.state.safe_8bit_tiff_print_path,
+            ProcessTarget::Print => !safe_8bit_print,
         };
 
         let cut_marks = match self.state.cut_marks {
@@ -2324,7 +2345,7 @@ impl App {
         });
 
         if let ProcessTarget::Print = target {
-            if self.state.safe_8bit_tiff_print_path {
+            if safe_8bit_print {
                 self.state
                     .log
                     .push("Using safe 8-bit TIFF print path (no ICC profile embedded)".into());

@@ -12,6 +12,19 @@ fn calc_print_offset(imageable_area: (f32, f32, f32, f32)) -> (f32, f32) {
     (imageable_area.0, imageable_area.1)
 }
 
+/// Effective print translate: `(0, 0)` when the experimental ESC/P-R placement
+/// option is enabled (the raster is already the full page), else the imageable origin.
+fn print_offset_pt(
+    imageable_area: (f32, f32, f32, f32),
+    experimental_escp_image_placement: bool,
+) -> (f32, f32) {
+    if experimental_escp_image_placement {
+        (0.0, 0.0)
+    } else {
+        calc_print_offset(imageable_area)
+    }
+}
+
 /// Build the list of `key=value` strings to pass to `lpr -o`. The caller
 /// is responsible for passing each through `Command::arg("-o").arg(value)`.
 fn build_lpr_options(
@@ -63,6 +76,7 @@ pub(crate) fn submit_print_jobs_sync(
     props_slot_idx: usize,
     extra_option_indices: &HashMap<String, usize>,
     log_tx: &Sender<String>,
+    experimental_escp_image_placement: bool,
 ) -> Result<(), String> {
     if temp_paths.is_empty() {
         return Err("No pages to print".into());
@@ -134,12 +148,13 @@ pub(crate) fn submit_print_jobs_sync(
             (w, h)
         };
 
-        // Offset in pts: place the TIFF at the reported border origin
-        // (left_pt, bottom_pt) from the CUPS imageable area.
+        // Offset in pts. Normally place the TIFF at the reported border origin
+        // (left_pt, bottom_pt) from the CUPS imageable area. With the experimental
+        // ESC/P-R placement option the TIFF is the full page, so use (0, 0).
         let (offset_x, offset_y) = caps
             .page_sizes
             .get(selected_page_size_idx)
-            .map(|ps| calc_print_offset(ps.imageable_area))
+            .map(|ps| print_offset_pt(ps.imageable_area, experimental_escp_image_placement))
             .unwrap_or((0.0, 0.0));
 
         // Step 1: Convert TIFF to PostScript via tiff2ps -> temp file
@@ -294,7 +309,7 @@ pub(crate) fn submit_print_jobs_direct_tiff(
 
 #[cfg(test)]
 mod tests {
-    use super::calc_print_offset;
+    use super::{calc_print_offset, print_offset_pt};
 
     #[test]
     fn asymmetric_imageable_area_offset() {
@@ -322,5 +337,17 @@ mod tests {
         let (offset_x, offset_y) = calc_print_offset(imageable_area);
         assert_eq!(offset_x, 0.0);
         assert_eq!(offset_y, 0.0);
+    }
+
+    #[test]
+    fn experimental_escp_forces_zero_offset() {
+        let imageable_area = (14.4, 18.0, 583.2, 770.4);
+        assert_eq!(print_offset_pt(imageable_area, true), (0.0, 0.0));
+    }
+
+    #[test]
+    fn normal_mode_uses_imageable_origin() {
+        let imageable_area = (14.4, 18.0, 583.2, 770.4);
+        assert_eq!(print_offset_pt(imageable_area, false), (14.4, 18.0));
     }
 }

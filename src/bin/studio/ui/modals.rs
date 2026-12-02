@@ -350,7 +350,11 @@ impl App {
                         let props_media_idx = self.state.props_media_idx;
                         let props_slot_idx = self.state.props_slot_idx;
                         let extra_option_indices = self.state.extra_option_indices.clone();
-                        let use_safe_8bit = self.state.safe_8bit_tiff_print_path;
+                        let experimental = self.state.experimental_escp_image_placement;
+                        // The direct-TIFF path has no PostScript translate, so to apply the
+                        // experimental full-page placement force the PDF path when enabled.
+                        let use_safe_8bit =
+                            self.state.safe_8bit_tiff_print_path && !experimental;
                         std::thread::spawn(move || {
                             let result = if use_safe_8bit {
                                 submit_print_jobs_direct_tiff(
@@ -375,6 +379,7 @@ impl App {
                                     props_slot_idx,
                                     &extra_option_indices,
                                     &log_tx,
+                                    experimental,
                                 )
                             };
                             let _ = tx.send(result);
@@ -515,6 +520,9 @@ impl App {
                             monitor_icc_override: self.state.monitor_icc_override.clone(),
                             use_metric: Some(self.state.use_metric),
                             safe_8bit_tiff_print_path: Some(self.state.safe_8bit_tiff_print_path),
+                            experimental_escp_image_placement: Some(
+                                self.state.experimental_escp_image_placement,
+                            ),
                             cut_marks: Some(self.state.cut_marks.label().to_string()),
                         });
                     }
@@ -2054,6 +2062,53 @@ if apply_btn.clicked() {
                 {
                     ctx.request_repaint();
                 }
+
+                if ui
+                    .checkbox(
+                        &mut self.state.experimental_escp_image_placement,
+                        "Send full-sheet output (experimental)",
+                    )
+                    .changed()
+                {
+                    self.refresh_reported_border();
+                    // Turning OFF restores the printer margins; raise the user borders
+                    // back to those minimums so nothing is clipped.
+                    if !self.state.experimental_escp_image_placement {
+                        let rb = self.state.reported_border;
+                        self.state.user_border.left =
+                            self.state.user_border.left.max(rb.left);
+                        self.state.user_border.right =
+                            self.state.user_border.right.max(rb.right);
+                        self.state.user_border.top =
+                            self.state.user_border.top.max(rb.top);
+                        self.state.user_border.bottom =
+                            self.state.user_border.bottom.max(rb.bottom);
+                        self.state.border_edit_l = crate::app::format_border_edit(
+                            self.state.user_border.left,
+                            self.state.use_metric,
+                        );
+                        self.state.border_edit_r = crate::app::format_border_edit(
+                            self.state.user_border.right,
+                            self.state.use_metric,
+                        );
+                        self.state.border_edit_t = crate::app::format_border_edit(
+                            self.state.user_border.top,
+                            self.state.use_metric,
+                        );
+                        self.state.border_edit_b = crate::app::format_border_edit(
+                            self.state.user_border.bottom,
+                            self.state.use_metric,
+                        );
+                    }
+                    // relayout_queue() already calls mark_preview_dirty() (app.rs:963).
+                    self.relayout_queue();
+                    ctx.request_repaint();
+                }
+                ui.horizontal(|ui| {
+                    let indent = ui.spacing().icon_width + ui.spacing().item_spacing.x;
+                    ui.add_space(indent);
+                    ui.label("May fix centering on printers with asymmetric margins");
+                });
 
                 ui.add_space(8.0);
                 ui.separator();

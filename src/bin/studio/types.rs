@@ -320,6 +320,8 @@ pub(crate) struct Settings {
     pub use_metric: Option<bool>,
     pub safe_8bit_tiff_print_path: Option<bool>,
     pub cut_marks: Option<String>,
+    #[serde(default)]
+    pub experimental_escp_image_placement: Option<bool>,
 }
 
 // ── App State ───────────────────────────────────────────────────────────────
@@ -524,6 +526,7 @@ pub(crate) struct AppState {
     pub show_preferences: bool,
     pub use_metric: bool,
     pub safe_8bit_tiff_print_path: bool,
+    pub experimental_escp_image_placement: bool,
 
     // ── About modal ──
     pub show_about: bool,
@@ -579,6 +582,7 @@ impl AppState {
         saved_bpc: bool,
         saved_use_metric: bool,
         saved_safe_8bit: bool,
+        saved_experimental_escp_image_placement: bool,
         curated_icc_profiles: Vec<IccProfileEntry>,
         devices: Vec<crate::devices::RemovableDevice>,
         device_rx: std::sync::mpsc::Receiver<crate::devices::DeviceEvent>,
@@ -722,6 +726,7 @@ impl AppState {
             show_preferences: false,
             use_metric: saved_use_metric,
             safe_8bit_tiff_print_path: saved_safe_8bit,
+            experimental_escp_image_placement: saved_experimental_escp_image_placement,
             show_about: false,
             custom_border_color_temp: [0, 0, 0],
             icc_picker_context: IccPickerContext::Output,
